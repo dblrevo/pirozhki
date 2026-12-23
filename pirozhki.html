@@ -67,7 +67,6 @@ h1{margin:0; font-size:1.5rem; font-weight:400; letter-spacing:.01em}
 @media (max-width:580px){#grid{grid-template-columns:1fr} body{font-size:1.1rem}}
 
 #empty{padding:3rem 0; color:var(--muted); font-style:italic}
-#sentinel{height:1px}
 </style>
 </head>
 <body>
@@ -86,7 +85,6 @@ h1{margin:0; font-size:1.5rem; font-weight:400; letter-spacing:.01em}
 <main class="wrap">
   <div id="grid"></div>
   <p id="empty" hidden>Приличных пока не отмечено.</p>
-  <div id="sentinel"></div>
   <noscript><p>Для показа нужен JavaScript.</p></noscript>
 </main>
 
@@ -1355,7 +1353,6 @@ cжимая ствол, сидит геннадий
 
   // ---- settings you may want to change ----
   var DEFAULT_ONLY_GOOD = true;   // true = new visitors start on "только приличные"
-  var BATCH = 12;                  // poems added per scroll step (divisible by 1, 2 and 3 keeps rows full)
   var KEY = 'pirozhki-only-good';  // remembers the visitor's choice in their browser
 
   // ---- parse the poem block ----
@@ -1371,7 +1368,6 @@ cжимая ствол, сидит геннадий
 
   // ---- elements ----
   var grid = document.getElementById('grid');
-  var sentinel = document.getElementById('sentinel');
   var empty = document.getElementById('empty');
   var count = document.getElementById('count');
   var sw = document.getElementById('sw');
@@ -1385,7 +1381,7 @@ cжимая ствол, сидит геннадий
     if (saved !== null) onlyGood = (saved === '1');
   } catch (e) {}
 
-  var pool = [], queue = [], last = null;
+  var pool = [];
 
   function shuffle(a) {
     a = a.slice();
@@ -1396,28 +1392,11 @@ cжимая ствол, сидит геннадий
     return a;
   }
 
-  // Every poem appears once before any repeats; the next pass is a fresh shuffle.
-  function refill() {
-    var q = shuffle(pool);
-    var n = q.length;
-    if (last && n > 1 && q[n - 1] === last) {          // avoid the same poem twice in a row at the seam
-      var k = Math.floor(Math.random() * (n - 1));
-      var t = q[n - 1]; q[n - 1] = q[k]; q[k] = t;
-    }
-    queue = q;
-  }
-
-  function next() {
-    if (!queue.length) refill();
-    last = queue.pop();
-    return last;
-  }
-
-  function addBatch() {
-    if (!pool.length) return;
+  function render() {
     var frag = document.createDocumentFragment();
-    for (var i = 0; i < BATCH; i++) {
-      var p = next();
+    var q = shuffle(pool);                              // each poem exactly once
+    for (var i = 0; i < q.length; i++) {
+      var p = q[i];
       var el = document.createElement('article');
       el.className = 'poem';
       var num = document.createElement('div');
@@ -1441,17 +1420,8 @@ cжимая ствол, сидит геннадий
     return 'пирожков';
   }
 
-  // Re-checking the sentinel after every batch keeps tall screens filled.
-  var io = new IntersectionObserver(function (entries) {
-    if (!entries[0].isIntersecting || !pool.length) return;
-    addBatch();
-    io.unobserve(sentinel);
-    io.observe(sentinel);
-  }, { rootMargin: '800px 0px' });
-
   function rebuild() {
     pool = onlyGood ? ALL.filter(function (p) { return p.good; }) : ALL;
-    queue = []; last = null;
     grid.textContent = '';
     empty.hidden = pool.length > 0;
     count.textContent = pool.length + ' ' + plural(pool.length);
@@ -1459,8 +1429,7 @@ cжимая ствол, сидит геннадий
     lblAll.classList.toggle('on', !onlyGood);
     lblGood.classList.toggle('on', onlyGood);
     window.scrollTo(0, 0);
-    io.unobserve(sentinel);
-    io.observe(sentinel);
+    render();
   }
 
   function setMode(v) {
